@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACRONYM MATRIX</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000}
+canvas{position:fixed;inset:0;display:block}
+
+#hud{
+  position:fixed;inset:0;pointer-events:none;
+  font-family:'Courier New',Courier,monospace;font-size:13px;z-index:10
+}
+
+#top-bar,#bot-bar{
+  position:absolute;left:0;right:0;height:26px;
+  display:flex;align-items:center;padding:0 10px;
+  white-space:nowrap;overflow:hidden;font-weight:bold;
+  letter-spacing:.3px;transition:background .4s,color .4s,border-color .4s
+}
+#top-bar{top:0}
+#bot-bar{bottom:0}
+
+#panel{
+  position:absolute;top:32px;right:0;width:282px;
+  border-left:1px solid;border-bottom:1px solid;
+  transition:background .4s,color .4s,border-color .4s;
+  overflow:hidden
+}
+#panel-title{
+  padding:5px 0;text-align:center;font-weight:bold;
+  letter-spacing:1.5px;font-size:11.5px;border-bottom:1px solid
+}
+.e-wrap{padding:4px 12px 1px}
+.e-name{font-weight:bold;font-size:13px;letter-spacing:.4px}
+.e-meaning{font-size:11px;padding:1px 0 4px 10px;opacity:.72}
+.e-sep{border-top:1px dotted;margin:0 12px;opacity:.28}
+
+#paused{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  padding:10px 26px;border:1px solid;
+  font-weight:bold;font-size:15px;letter-spacing:2.5px;
+  display:none;white-space:nowrap
+}
+
+/* Mobile touch buttons */
+#mb{
+  position:fixed;bottom:38px;right:8px;
+  display:none;flex-direction:column;gap:5px;
+  z-index:99;pointer-events:all
+}
+@media(hover:none)and(pointer:coarse){#mb{display:flex}}
+.mbtn{
+  background:rgba(0,0,0,.78);border:1px solid;
+  font-family:'Courier New',Courier,monospace;
+  font-size:11px;padding:5px 10px;cursor:pointer;
+  letter-spacing:.5px;transition:border-color .3s,color .3s
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="top-bar"><span id="top-txt"></span></div>
+  <div id="panel">
+    <div id="panel-title">◈ COMPLETED ACRONYMS ◈</div>
+    <div id="panel-body"></div>
+  </div>
+  <div id="bot-bar"><span id="bot-txt"></span></div>
+  <div id="paused">■ PAUSED — press P to resume ■</div>
+</div>
+
+<div id="mb">
+  <button class="mbtn" id="b-theme">[C] Theme</button>
+  <button class="mbtn" id="b-fast" >[+] Faster</button>
+  <button class="mbtn" id="b-slow" >[-] Slower</button>
+  <button class="mbtn" id="b-pause">[P] Pause</button>
+</div>
+
+<script>
+"use strict";
+
+// ═══════════════════════════════════════════════════════════════════════
+//  ACRONYM DATABASE
+// ═══════════════════════════════════════════════════════════════════════
+const _RAW=`
+NASA,Natl Aeronautics & Space Admin
+FBI,Federal Bureau of Investigation
+CIA,Central Intelligence Agency
+NSA,National Security Agency
+NATO,North Atlantic Treaty Org
+WHO,World Health Organization
+CERN,European Nuclear Research Org
+DARPA,Defense Adv Research Projects
+MIT,Massachusetts Inst Technology
+IBM,International Business Machines
+CPU,Central Processing Unit
+GPU,Graphics Processing Unit
+RAM,Random Access Memory
+ROM,Read-Only Memory
+USB,Universal Serial Bus
+API,Application Programming Interface
+HTTP,HyperText Transfer Protocol
+HTTPS,HyperText Transfer Proto Secure
+CSS,Cascading Style Sheets
+HTML,HyperText Markup Language
+JSON,JavaScript Object Notation
+SQL,Structured Query Language
+URL,Uniform Resource Locator
+DNS,Domain Name System
+SSH,Secure Shell Protocol
+VPN,Virtual Private Network
+AI,Artificial Intelligence
+ML,Machine Learning
+NLP,Natural Language Processing
+DNA,Deoxyribonucleic Acid
+RNA,Ribonucleic Acid
+ATP,Adenosine Triphosphate
+CEO,Chief Executive Officer
+CFO,Chief Financial Officer
+CTO,Chief Technology Officer
+ROI,Return on Investment
+KPI,Key Performance Indicator
+GPS,Global Positioning System
+RADAR,Radio Detection and Ranging
+LASER,Light Amplif by Stim Emission
+SCUBA,Self-Cont Underwater Breathing
+SWAT,Special Weapons and Tactics
+LOL,Laughing Out Loud
+FOMO,Fear Of Missing Out
+TLDR,Too Long Didn't Read
+FAQ,Frequently Asked Questions
+ASAP,As Soon As Possible
+GOAT,Greatest Of All Time
+YOLO,You Only Live Once
+STEM,Science Technology Eng Math
+POTUS,President of the United States
+CAPTCHA,Auto Public Turing Test
+EOF,End of File
+FIFO,First In First Out
+LIFO,Last In First Out
+AES,Advanced Encryption Standard
+RSA,Rivest-Shamir-Adleman Crypto
+JWT,JSON Web Token
+CDN,Content Delivery Network
+SEO,Search Engine Optimization
+TDD,Test-Driven Development
+DOM,Document Object Model
+IOT,Internet of Things
+TLS,Transport Layer Security
+GDPR,General Data Protection Reg
+DDOS,Distributed Denial of Service
+SRE,Site Reliability Engineering
+ACID,Atomicity Consistency Isolation
+DEVOPS,Dev and Operations Combined
+MVP,Minimum Viable Product
+UX,User Experience Design
+QA,Quality Assurance Testing
+SOS,Save Our Souls
+MIA,Missing In Action
+AWOL,Absent Without Leave
+ATM,Automated Teller Machine
+LED,Light-Emitting Diode
+OLED,Organic Light-Emitting Diode
+SSD,Solid-State Drive
+PDF,Portable Document Format
+PNG,Portable Network Graphics
+XML,Extensible Markup Language
+SAAS,Software as a Service
+PAAS,Platform as a Service
+IAAS,Infrastructure as a Service
+NFT,Non-Fungible Token
+IPO,Initial Public Offering
+BIOS,Basic Input/Output System
+TCP,Transmission Control Protocol
+UDP,User Datagram Protocol
+OOP,Object-Oriented Programming
+MVC,Model-View-Controller
+REST,Representational State Transfer
+VR,Virtual Reality
+AR,Augmented Reality
+LAN,Local Area Network
+WAN,Wide Area Network
+NIMBY,Not In My Backyard
+KISS,Keep It Simple Stupid
+DRY,Don't Repeat Yourself
+REPL,Read-Eval-Print Loop
+RAID,Redundant Array Indep Disks
+HDMI,High-Def Multimedia Interface
+ASCII,Am Std Code for Info Exchange
+RGB,Red Green Blue
+SDK,Software Development Kit
+IDE,Integrated Dev Environment
+GUI,Graphical User Interface
+CLI,Command-Line Interface
+ACL,Access Control List
+SMTP,Simple Mail Transfer Protocol
+SOC,Security Operations Center
+WAF,Web Application Firewall
+ETL,Extract Transform Load
+OLAP,Online Analytical Processing
+`;
+const ACRO_DB=[];
+_RAW.trim().split('\n').forEach(ln=>{
+  ln=ln.trim();const i=ln.indexOf(',');
+  if(i>0){const a=ln.slice(0,i).toUpperCase(),m=ln.slice(i+1).trim();
+  if(/^[A-Z]{2,}$/.test(a))ACRO_DB.push([a,m]);}
+});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  THEMES  (12)
+// ═══════════════════════════════════════════════════════════════════════
+const TH=[
+ {n:"MATRIX GREEN",
+  g:[[230,255,225],[0,255,65],[0,230,55],[0,200,48],[0,168,38],[0,136,28],[0,98,18],[0,62,10],[0,32,5],[0,15,2]],
+  gl:[0,255,200],gd:[218,200,0],bd:[0,172,40],hb:[0,12,3],hf:[0,218,55]},
+ {n:"COBALT BLUE",
+  g:[[220,235,255],[60,145,255],[48,120,245],[38,98,220],[28,76,192],[20,56,162],[12,38,128],[6,22,90],[3,11,55],[1,4,26]],
+  gl:[210,60,255],gd:[98,210,255],bd:[50,112,215],hb:[0,3,18],hf:[56,138,250]},
+ {n:"BLOOD RED",
+  g:[[255,228,220],[255,55,35],[240,44,26],[220,34,18],[190,24,11],[154,16,6],[112,8,3],[72,4,1],[40,1,0],[18,0,0]],
+  gl:[255,220,0],gd:[255,146,26],bd:[196,40,24],hb:[14,0,0],hf:[250,48,30]},
+ {n:"NEON PURPLE",
+  g:[[248,228,255],[188,55,255],[168,42,248],[148,32,225],[118,22,196],[88,14,162],[62,8,126],[38,3,86],[20,1,50],[9,0,22]],
+  gl:[0,255,175],gd:[255,130,255],bd:[165,50,232],hb:[7,0,16],hf:[180,50,250]},
+ {n:"CYBER TEAL",
+  g:[[215,255,255],[0,245,205],[0,210,172],[0,180,148],[0,146,118],[0,112,90],[0,78,62],[0,48,38],[0,24,18],[0,11,8]],
+  gl:[255,45,145],gd:[255,222,0],bd:[0,210,170],hb:[0,10,8],hf:[0,240,200]},
+ {n:"AMBER GOLD",
+  g:[[255,252,210],[255,195,0],[235,172,0],[215,148,0],[188,122,0],[158,94,0],[120,66,0],[80,40,0],[44,20,0],[20,8,0]],
+  gl:[255,98,0],gd:[255,226,78],bd:[205,160,0],hb:[16,9,0],hf:[250,188,0]},
+ {n:"ARCTIC ICE",
+  g:[[245,252,255],[175,226,255],[150,205,250],[122,182,238],[95,155,218],[68,124,192],[44,92,158],[24,60,122],[10,30,85],[4,12,46]],
+  gl:[255,255,175],gd:[195,243,255],bd:[135,205,242],hb:[1,6,20],hf:[168,218,255]},
+ {n:"TOXIC LIME",
+  g:[[242,255,180],[190,255,0],[165,240,0],[140,215,0],[112,185,0],[82,148,0],[54,110,0],[30,70,0],[14,36,0],[4,14,0]],
+  gl:[255,255,0],gd:[220,255,78],bd:[160,230,0],hb:[5,12,0],hf:[185,252,0]},
+ {n:"INFRARED",
+  g:[[255,255,200],[255,115,0],[244,96,0],[226,76,0],[205,54,0],[180,34,0],[142,18,0],[100,6,0],[58,2,0],[26,0,0]],
+  gl:[255,255,0],gd:[255,195,98],bd:[215,85,0],hb:[12,2,0],hf:[252,105,0]},
+ {n:"MONOCHROME",
+  g:[[255,255,255],[205,205,205],[178,178,178],[152,152,152],[122,122,122],[92,92,92],[62,62,62],[38,38,38],[18,18,18],[8,8,8]],
+  gl:[255,255,255],gd:[195,195,195],bd:[155,155,155],hb:[7,7,7],hf:[205,205,205]},
+ {n:"SAKURA PINK",
+  g:[[255,240,248],[255,115,180],[244,96,162],[226,76,145],[202,56,122],[172,36,100],[135,18,74],[90,6,48],[50,2,24],[22,0,10]],
+  gl:[255,238,76],gd:[255,196,222],bd:[215,96,158],hb:[14,2,7],hf:[252,110,175]},
+ {n:"SOLAR FLARE",
+  g:[[255,255,220],[255,215,36],[250,188,16],[246,158,4],[232,125,0],[208,85,0],[175,48,0],[130,20,0],[78,6,0],[34,1,0]],
+  gl:[255,255,255],gd:[255,235,115],bd:[235,165,6],hb:[14,5,0],hf:[252,205,26]},
+];
+
+// ═══════════════════════════════════════════════════════════════════════
+//  CANVAS
+// ═══════════════════════════════════════════════════════════════════════
+const cv=document.getElementById('c');
+const cx=cv.getContext('2d');
+const FSZ=window.innerWidth<500?12:14;
+const FONT=`${FSZ}px "Courier New",Courier,monospace`;
+cx.font=FONT; cx.textBaseline='top';
+const CW=Math.ceil(cx.measureText('M').width);
+const CH=Math.ceil(FSZ*1.3);
+const PAD=286; // right panel reserved width in px
+
+let W,H,COLS,ROWS;
+function setSize(){
+  W=cv.width=window.innerWidth; H=cv.height=window.innerHeight;
+  COLS=Math.max(5,Math.floor((W-PAD-2)/CW));
+  ROWS=Math.floor(H/CH);
+}
+setSize();
+
+// ═══════════════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════════════
+const SPEEDS=[4.0,2.5,1.5,1.0,0.70,0.45,0.28,0.18];
+const SLBL  =["¼×","⅖×","⅔×","1×","1.4×","2.2×","3.6×","5.5×"];
+const LAYERS=[{sp:320,tm:5,go:4},{sp:150,tm:12,go:2},{sp:70,tm:22,go:0}];
+
+let TI=0,SI=3,paused=false,total=0,t0=Date.now(),lastA=null,recent=[];
+
+function rc([r,g,b],a=1){return`rgba(${r},${g},${b},${a})`;}
+function pLayer(){const r=Math.random()*8;return r<3?0:r<6?1:2;}
+function pAcro(){
+  if(Math.random()<.80&&ACRO_DB.length)
+    return[...ACRO_DB[Math.floor(Math.random()*ACRO_DB.length)]];
+  let s='';
+  for(let i=0;i<10+Math.floor(Math.random()*12);i++)
+    s+=String.fromCharCode(65+Math.floor(Math.random()*26));
+  return[s,'[ CLASSIFIED ]'];
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  COLUMN
+// ═══════════════════════════════════════════════════════════════════════
+class Col{
+  constructor(x,stag=0){this.x=x;this._sp(stag);}
+  _sp(stag=0){
+    const li=pLayer(),L=LAYERS[li];
+    this.li=li;this.sp=L.sp;this.tm=L.tm;this.go=L.go;
+    this.y=-(4+Math.floor(Math.random()*(L.tm+3)));
+    [this.ac,this.mn]=pAcro();this.ai=0;this.tr=[];
+    this.nt=Date.now()+stag;
+  }
+  rs(){this._sp(500+Math.random()*2000);}
+  get dead(){return this.y-this.tr.length>ROWS+2;}
+  tick(now,sm){
+    if(now<this.nt)return false;
+    this.nt=now+this.sp*sm;
+    let done=null,ch;
+    if(this.ai<this.ac.length){ch=this.ac[this.ai++];}
+    else{done=[this.ac,this.mn];[this.ac,this.mn]=pAcro();this.ai=1;ch=this.ac[0];}
+    this.y++;this.tr.unshift(ch);
+    if(this.tr.length>this.tm)this.tr.pop();
+    return done||true;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  COLUMN POOL
+// ═══════════════════════════════════════════════════════════════════════
+let cols=[];
+function spawn(){
+  cols=[];
+  for(let x=0;x<COLS;x++)
+    if(Math.random()<.65)cols.push(new Col(x,Math.random()*3500));
+}
+spawn();
+
+// ═══════════════════════════════════════════════════════════════════════
+//  HUD
+// ═══════════════════════════════════════════════════════════════════════
+let lastHUD=0;
+function hudUpdate(th){
+  const now=Date.now();
+  if(now-lastHUD<250)return;
+  lastHUD=now;
+  const el=Math.floor((now-t0)/1000);
+  const s=el%60,m=Math.floor(el/60)%60,hr=Math.floor(el/3600);
+  const ts=hr
+    ?`${String(hr).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+    :`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  const hb=rc(th.hb,.93),bd=rc(th.bd,.65);
+
+  const tb=document.getElementById('top-bar');
+  tb.style.cssText=`background:${hb};color:${rc(th.hf)};border-bottom:1px solid ${bd};`;
+  document.getElementById('top-txt').textContent=
+    `  ■ ACRONYM MATRIX ■  total:${total.toLocaleString()}  up:${ts}`+
+    `  spd:${SLBL[SI]}  [${th.n}]${paused?'  ■ PAUSED':''}`+
+    `    [C]theme  [+/-]speed  [P]pause`;
+
+  const bb=document.getElementById('bot-bar');
+  bb.style.cssText=`background:${hb};color:${rc(th.g[2])};border-top:1px solid ${bd};`;
+  document.getElementById('bot-txt').textContent=lastA
+    ?`  ► ${lastA[0]}  —  ${lastA[1]}    ─────   ${total.toLocaleString()} completed`:' ';
+
+  const panel=document.getElementById('panel');
+  panel.style.cssText=`background:${hb};border-color:${bd};color:${rc(th.hf)};`;
+  const pt=document.getElementById('panel-title');
+  pt.style.cssText=`color:${rc(th.gd)};border-color:${bd};`;
+
+  const pb=document.getElementById('panel-body');
+  pb.innerHTML='';
+  recent.slice(0,8).forEach((item,i)=>{
+    const clr=rc(th.g[Math.min(i+1,9)]);
+    if(i>0){const sep=document.createElement('div');sep.className='e-sep';sep.style.borderColor=bd;pb.appendChild(sep);}
+    const d=document.createElement('div');d.className='e-wrap';
+    d.innerHTML=`<div class="e-name" style="color:${clr}">${item[0]}</div>`+
+                `<div class="e-meaning" style="color:${clr}">╰ ${item[1]}</div>`;
+    pb.appendChild(d);
+  });
+
+  const po=document.getElementById('paused');
+  if(paused){po.style.cssText=`display:block;color:${rc(th.gd)};border-color:${rc(th.gd)};background:${rc(th.hb,.9)};`;}
+  else po.style.display='none';
+
+  document.querySelectorAll('.mbtn').forEach(b=>{
+    b.style.cssText=`border-color:${bd};color:${rc(th.hf)};background:rgba(0,0,0,.78);`;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  CONTROLS
+// ═══════════════════════════════════════════════════════════════════════
+function cycleTheme(){
+  TI=(TI+1)%TH.length;
+  cx.fillStyle='#000';cx.fillRect(0,0,W,H);
+  lastHUD=0;
+}
+function adjSpeed(d){SI=Math.max(0,Math.min(SPEEDS.length-1,SI+d));}
+function togglePause(){paused=!paused;lastHUD=0;}
+
+document.addEventListener('keydown',e=>{
+  switch(e.key.toLowerCase()){
+    case'c':cycleTheme();break;
+    case'+':case'=':adjSpeed(-1);break;
+    case'-':adjSpeed(+1);break;
+    case'p':togglePause();break;
+    case'q':case'escape':cx.fillStyle='#000';cx.fillRect(0,0,W,H);break;
+  }
+});
+document.getElementById('b-theme').onclick=cycleTheme;
+document.getElementById('b-fast').onclick=()=>adjSpeed(-1);
+document.getElementById('b-slow').onclick=()=>adjSpeed(+1);
+document.getElementById('b-pause').onclick=togglePause;
+
+window.addEventListener('resize',()=>{
+  setSize();cx.fillStyle='#000';cx.fillRect(0,0,W,H);spawn();
+});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  MAIN LOOP
+// ═══════════════════════════════════════════════════════════════════════
+const GLITCH='@#%!?◆░☠⚡★◇';
+function frame(){
+  const now=Date.now(),th=TH[TI],sm=SPEEDS[SI];
+
+  if(!paused){
+    // Fade trail: semi-transparent black overlay each frame
+    cx.fillStyle='rgba(0,0,0,0.055)';
+    cx.fillRect(0,0,W,H);
+
+    cx.font=FONT;cx.textBaseline='top';
+
+    for(const col of cols){
+      const res=col.tick(now,sm);
+      if(res!==false){
+        // Draw head
+        const px=col.x*CW,py=col.y*CH;
+        if(col.y>=2&&col.y<ROWS-1){
+          const bright=[0.45,0.72,1.0][col.li];
+          const [r,g,b]=th.g[0];
+          cx.fillStyle=`rgba(${r},${g},${b},${bright})`;
+          cx.fillText(col.tr[0],px,py);
+
+          // Occasional glitch char on front-layer trail
+          if(col.li===2&&col.tr.length>2&&Math.random()<.018){
+            const gi=1+Math.floor(Math.random()*Math.min(col.tr.length-1,14));
+            const gr=col.y-gi;
+            if(gr>=2&&gr<ROWS-1){
+              const[gr2,gg,gb]=th.gl;
+              cx.fillStyle=`rgba(${gr2},${gg},${gb},.82)`;
+              cx.fillText(GLITCH[Math.floor(Math.random()*GLITCH.length)],col.x*CW,gr*CH);
+            }
+          }
+        }
+
+        if(res&&res!==true){
+          total++;recent.unshift(res);
+          if(recent.length>9)recent.pop();
+          lastA=res;lastHUD=0;
+        }
+      }
+      if(col.dead)col.rs();
+    }
+  }
+
+  hudUpdate(th);
+  requestAnimationFrame(frame);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  SPLASH
+// ═══════════════════════════════════════════════════════════════════════
+(function splash(){
+  const th=TH[0];
+  const lines=[
+    " █████╗  ██████╗██████╗  ██████╗ ███╗  ██╗██╗   ██╗███╗   ███╗",
+    "██╔══██╗██╔════╝██╔══██╗██╔═══██╗████╗ ██║╚██╗ ██╔╝████╗ ████║",
+    "███████║██║     ██████╔╝██║   ██║██╔██╗██║ ╚████╔╝ ██╔████╔██║",
+    "██╔══██║██║     ██╔══██╗██║   ██║██║╚████║  ╚██╔╝  ██║╚██╔╝██║",
+    "██║  ██║╚██████╗██║  ██║╚██████╔╝██║ ╚███║   ██║   ██║ ╚═╝ ██║",
+    "╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚══╝   ╚═╝   ╚═╝     ╚═╝",
+  ];
+  const gmap=[0,1,2,3,3,2],lh=22;
+  const sy=Math.max(20,(H-lines.length*lh-70)/2);
+  cx.font=`bold 14px "Courier New",Courier,monospace`;
+  cx.textBaseline='top';
+  lines.forEach((ln,i)=>{
+    const sw=cx.measureText(ln).width,sx=Math.max(4,(W-sw)/2);
+    cx.fillStyle=rc(th.g[gmap[i]]);
+    cx.fillText(ln,sx,sy+i*lh);
+  });
+  cx.font=`13px "Courier New",Courier,monospace`;
+  const subs=[
+    [`Enhanced Edition  ·  12 Themes  ·  Acronym Meanings`,rc(th.gd)],
+    [`${ACRO_DB.length} acronyms loaded  ·  any key or click to start`,rc(th.g[4],.7)],
+  ];
+  subs.forEach(([txt,col],j)=>{
+    const sw=cx.measureText(txt).width;
+    cx.fillStyle=col;cx.fillText(txt,Math.max(4,(W-sw)/2),sy+lines.length*lh+18+j*22);
+  });
+
+  const go=()=>{
+    document.removeEventListener('keydown',go);
+    document.removeEventListener('click',go);
+    cx.fillStyle='#000';cx.fillRect(0,0,W,H);
+    hudUpdate(TH[TI]);
+    requestAnimationFrame(frame);
+  };
+  document.addEventListener('keydown',go,{once:true});
+  document.addEventListener('click',go,{once:true});
+  setTimeout(go,2200);
+})();
+</script>
+</body>
+</html>
